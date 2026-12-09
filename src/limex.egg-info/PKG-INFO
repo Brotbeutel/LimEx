@@ -1,0 +1,6 @@
+Metadata-Version: 2.4
+Name: limex
+Version: 0.1.0
+Summary: Neutral data model for LimeSurvey survey conversion
+Requires-Python: >=3.10
+Requires-Dist: openpyxl<4,>=3.1

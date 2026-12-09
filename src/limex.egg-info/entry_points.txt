@@ -1,0 +1,2 @@
+[console_scripts]
+limex-lss = limex.cli:main
