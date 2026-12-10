@@ -1,2 +1,2 @@
-ignore/*
-.pytest_cache/*
+ignore/
+.pytest_cache/
