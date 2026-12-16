@@ -32,19 +32,24 @@ Ersetze `umfrage.lss` durch den Namen deiner Quelldatei. Bei Dateien in einem an
 
 Die Arbeitsmappe enthält das Tabellenblatt `Fragen und Antworten` mit diesen Spalten:
 
-1. `Name der Gruppe`
-2. `Fragencode`
-3. `Frage`
-4. `Antworten`
-5. `Bewertung der Antwort`
-6. `Randomisierungsgruppenname`
-7. `Tip Anzeigen`
+1. `Nr.` – fortlaufende Nummer jeder Datenzeile
+2. `Fragengruppe`
+3. `Fragencode`
+4. `Frage`
+5. `Antworten`
+6. `Bewertung der Antwort`
+7. `Randomisierungsgruppenname`
+8. `Tip Anzeigen`
+9. `Diese Frage immer verstecken`
+10. `Bedingung (Fragengruppe)`
+11. `Bedingung (Frage)`
+12. `Fragetyp`
 
-Jede Antwort wird als eigene Zeile geführt. Die Frageangaben stehen in der ersten Antwortzeile.
+Jede Antwort wird als eigene Zeile geführt. Gruppenname, Fragencode, Fragetext, Randomisierungsgruppe und Frageattribute werden in jeder Antwortzeile wiederholt, damit beim Bearbeiten keine leeren Felder entstehen. Die Zeilennummer wird beim Export neu fortlaufend vergeben. Der LSS→Excel-Export sortiert Fragen nach `group_order` und danach nach `question_order`. Beim Rückexport werden wiederholte Zeilen derselben Frage als eine Frage mit mehreren Antworten behandelt. Wenn du alle Zeilen einer Frage löschst, wird diese Frage auch aus der erzeugten LSS-Datei entfernt. Gruppen ohne Fragen werden ebenfalls aus der LSS-Datei entfernt. Neue Excel-Zeilen mit einem neuen Fragencode legen eine Frage an; ihre Gruppe wird bei Bedarf ebenfalls neu erstellt. Neue Fragen verwenden aktuell LimeSurveys Fragetyp `L` (Einfachauswahl). Gib dafür Fragencode, Fragetext, Gruppe und mindestens eine Antwort an. Die Reihenfolge der ersten Zeile jeder Frage in Excel bestimmt die Reihenfolge der Fragen in LimeSurvey. Die Fragengruppen werden nach dem ersten Auftreten ihres Namens in Excel sortiert; die Reihenfolge der Fragen innerhalb der Gruppe folgt ebenfalls Excel. `Bedingung (Fragengruppe)` wird als `groups.grelevance` für die ganze Fragengruppe übernommen. `Bedingung (Frage)` wird als `questions.relevance` für die einzelne Frage übernommen. LimeSurvey bezeichnet die ExpressionScript-Bedingung in der Oberfläche als Condition; die LSS-Datei speichert sie als Relevanz-Ausdruck. Beide Bedingungsfelder dürfen leer sein; ein leerer Wert entfernt die jeweilige Relevanzbedingung. `Fragetyp` ist der LimeSurvey-Typcode; für neue Zeilen wird `L` verwendet, wenn das Feld leer ist.
 
 ### 2. Arbeitsmappe bearbeiten
 
-Öffne `umfrage.xlsx` in Excel und bearbeite die Antworten und gewünschten Werte. Lass die Überschriften unverändert und behalte die ursprüngliche LSS-Datei: Sie wird im nächsten Schritt als Vorlage benötigt. In `Tip Anzeigen` steht `1` für Tipp ausblenden und `0` für Tipp anzeigen.
+Öffne `umfrage.xlsx` in Excel und bearbeite die Antworten und gewünschten Werte. Lass die Überschriften unverändert und behalte die ursprüngliche LSS-Datei: Sie wird im nächsten Schritt als Vorlage benötigt. In `Tip Anzeigen` steht `1` für Tipp ausblenden und `0` für Tipp anzeigen. In `Diese Frage immer verstecken` steht `1` für Frage verbergen und `0` für Frage anzeigen.
 
 Die **Fettschrift der Zelle `Frage`** wird beim Rückexport in LimeSurvey-HTML (`<strong>…</strong>`) umgesetzt. Formatiere daher die Fragezelle fett; die Antwortzellen beeinflussen die Formatierung des Fragetextes nicht.
 
@@ -87,9 +92,33 @@ print(f"{anzahl} Fragen exportiert")
 
 Die originale LSS-Datei wird als Vorlage benötigt, da sie Survey-, Gruppen-, Sprach- und Frageinformationen enthält, die nicht in der vereinfachten Arbeitsmappe stehen.
 
+## Berichts-XML erzeugen
+
+LimEx kann zusätzlich eine XML-Datei für den Kompetenzbericht aus einer LimEx-Arbeitsmappe erzeugen. Dazu wird ein vorhandenes XML-Berichtstemplate benötigt: dessen Berichtstexte, Seiten, Bilder, CSS- und Kompetenzstufen-Einstellungen bleiben erhalten; die Einträge unter `competenceAreas` werden aus den Fragen in Excel neu aufgebaut.
+
+Installiere LimEx einmalig im Projektordner (`python -m pip install -e .`) und führe dann in PowerShell aus:
+
+```powershell
+python -m limex.report_cli "1_Einsteiger_1.xlsx" "C:\Pfad\limesurvey-HSF-Quiz_Einsteiger.xml" -o "1_Einsteiger_1_report.xml"
+```
+
+Die Excel-Datei muss die LimEx-Spaltenüberschriften enthalten. Ausgeblendete Fragengruppen, zum Beispiel Fragenpools mit `Bedingung (Fragengruppe)` gleich `0`, werden nicht verworfen. Fragen aus verschiedenen LimeSurvey-Fragengruppen mit demselben `Randomisierungsgruppenname` werden gemeinsam in einer `<singleCompetence>` zusammengefasst. So landen die Fragen aus einem Pool in derselben XML-Kompetenzgruppe wie die zugehörigen Fragen. Wenn der Randomisierungsgruppenname leer ist, werden die Fragen je Fragengruppe gebündelt. Die Fragecodes aus `Fragencode` werden als `<question code="…"/>` ausgegeben. HTML-Inhalte in Bericht-Textblöcken werden als CDATA ausgegeben, damit die Tags im Berichtstemplate unverändert bleiben. Die Erfolgsmeldung nennt die Anzahl der erzeugten Kompetenzgruppen; in einer Kompetenzgruppe können mehrere Fragecodes stehen. Ohne `-o` wird die Datei neben der Arbeitsmappe mit dem Suffix `_report.xml` gespeichert.
+
+Nach Installation ist derselbe Vorgang auch über `limex-report` verfügbar:
+
+```powershell
+limex-report "1_Einsteiger_1.xlsx" "C:\Pfad\limesurvey-HSF-Quiz_Einsteiger.xml" -o "1_Einsteiger_1_report.xml"
+```
+
+In Python steht die Funktion `export_report_xml("arbeitsmappe.xlsx", "bericht_template.xml", "bericht.xml")` zur Verfügung.
+
 ## Spalte „Tip Anzeigen“
 
-Die Spalte wird dem LimeSurvey-Frageattribut `hide_tip` zugeordnet. Sie steuert das Ausblenden des Tipps/Hilfetextes und ist unabhängig vom Attribut `hidden`, das eine ganze Frage verbirgt. Zulässige Werte sind `0` und `1`; beim Einlesen werden auch Ja/Nein- und True/False-Schreibweisen erkannt. Ein leerer Wert wird als `0` behandelt.
+Die Spalte wird dem LimeSurvey-Frageattribut `hide_tip` zugeordnet. Sie steuert das Ausblenden des Tipps/Hilfetextes. Zulässige Werte sind `0` und `1`; beim Einlesen werden auch Ja/Nein- und True/False-Schreibweisen erkannt. Ein leerer Wert wird als `0` behandelt.
+
+## Spalte „Diese Frage immer verstecken“
+
+Die Spalte wird dem LimeSurvey-Frageattribut `hidden` zugeordnet und verbirgt die gesamte Frage. Sie ist unabhängig von `hide_tip`. `1` bedeutet versteckt, `0` bedeutet sichtbar. Wenn eine ältere Arbeitsmappe diese Spalte noch nicht enthält, bleibt der Wert aus der LSS-Vorlage erhalten.
 
 ## Hinweise
 

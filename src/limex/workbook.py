@@ -17,7 +17,11 @@ class WorkbookQuestion:
     text: str
     randomization_group: str
     hide_tip: str
+    hidden: str
     question_bold: bool
+    question_type: str
+    group_relevance: str | None
+    condition: str | None
     answers: list[WorkbookAnswer]
 
 
@@ -32,48 +36,60 @@ def read_workbook(path: str | Path) -> list[WorkbookQuestion]:
     except StopIteration:
         raise ValueError("Die Arbeitsmappe ist leer")
 
-    required = (
-        "Name der Gruppe",
-        "Fragencode",
-        "Frage",
-        "Antworten",
-        "Bewertung der Antwort",
-        "Randomisierungsgruppenname",
-    )
-    if headers[: len(required)] != required or (len(headers) > len(required) and headers[len(required)] != "Tip Anzeigen"):
+    header_map = {str(value).strip(): index for index, value in enumerate(headers) if value is not None}
+    group_header = "Fragengruppe" if "Fragengruppe" in header_map else "Name der Gruppe"
+    required = (group_header, "Fragencode", "Frage", "Antworten", "Bewertung der Antwort", "Randomisierungsgruppenname")
+    if any(name not in header_map for name in required) or (
+        "Tip Anzeigen" in header_map and "Diese Frage immer verstecken" not in header_map
+    ):
         raise ValueError(f"Unerwartete Spalten in '{sheet.title}'")
+
+    group_col = header_map[group_header]
+    code_col = header_map["Fragencode"]
+    question_col = header_map["Frage"]
+    answer_col = header_map["Antworten"]
+    assessment_col = header_map["Bewertung der Antwort"]
+    random_col = header_map["Randomisierungsgruppenname"]
 
     questions: list[WorkbookQuestion] = []
     current: WorkbookQuestion | None = None
     for row in rows:
         values = tuple(cell.value for cell in row)
-        group_name = _text(values[0])
-        code = _text(values[1])
+        group_name = _text(values[group_col])
+        code = _text(values[code_col])
         if not group_name or not code:
             continue
 
-        question_text = _text(values[2])
+        question_text = _text(values[question_col])
         if question_text:
-            if not question_text:
-                raise ValueError(f"Frage {code} hat keinen Fragetext")
-            current = WorkbookQuestion(
-                group_name=group_name,
-                code=code,
-                text=question_text,
-                randomization_group=_text(values[5]),
-                hide_tip=_boolean_text(values[6] if len(values) > 6 else None, default="0"),
-                question_bold=bool(row[2].font.bold),
-                answers=[],
-            )
-            questions.append(current)
+            if current is not None and current.group_name == group_name and current.code == code:
+                if current.text != question_text:
+                    raise ValueError(f"Frage {code} hat über mehrere Antwortzeilen unterschiedliche Fragetexte")
+            else:
+                current = WorkbookQuestion(
+                    group_name=group_name,
+                    code=code,
+                    text=question_text,
+                    randomization_group=_text(values[random_col]),
+                    hide_tip=_boolean_text(values[header_map["Tip Anzeigen"]] if "Tip Anzeigen" in header_map else None, default="0"),
+                    hidden=_boolean_text(values[header_map["Diese Frage immer verstecken"]] if "Diese Frage immer verstecken" in header_map else None, default=""),
+                    question_bold=bool(row[question_col].font.bold),
+                    question_type=_text(values[header_map["Fragetyp"]]).upper() if "Fragetyp" in header_map and _text(values[header_map["Fragetyp"]]) else "L",
+                    group_relevance=_text(values[header_map["Bedingung (Fragengruppe)"]]) if "Bedingung (Fragengruppe)" in header_map else (_text(values[header_map["Gruppenrelevanz"]]) if "Gruppenrelevanz" in header_map else (_text(values[header_map["Bedingung/Gruppenrelevanz"]]) if "Bedingung/Gruppenrelevanz" in header_map else None)),
+                    condition=_text(values[header_map["Bedingung (Frage)"]]) if "Bedingung (Frage)" in header_map else (_text(values[header_map["Bedingung"]]) if "Bedingung" in header_map else None),
+                    answers=[],
+                )
+                questions.append(current)
+        elif current is None or current.group_name != group_name or current.code != code:
+            raise ValueError(f"Frage {code} benötigt in ihrer ersten Zeile einen Fragetext")
 
         if current is None:
             raise ValueError(f"Antwort ohne zugeordnete Frage gefunden: {code}")
 
-        answer_text = _text(values[3])
+        answer_text = _text(values[answer_col])
         if not answer_text:
             raise ValueError(f"Frage {code} hat eine leere Antwort")
-        assessment = _assessment(values[4])
+        assessment = _assessment(values[assessment_col])
         code_letter = chr(ord("A") + len(current.answers))
         current.answers.append(WorkbookAnswer(code_letter, answer_text, assessment))
 
